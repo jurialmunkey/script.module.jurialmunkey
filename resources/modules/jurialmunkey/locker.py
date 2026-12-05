@@ -22,12 +22,10 @@ class _MutexLock():
 
     @property
     def kodi_log(self):
-        try:
-            return self._kodi_log
-        except AttributeError:
+        if self._kodi_log is None:
             from jurialmunkey.logger import Logger
-            self._kodi_log = Logger('[script.module.jurialmunkey]\n')
-            return self._kodi_log
+            self._kodi_log = Logger('[script.module.jurialmunkey]\n').kodi_log
+        return self._kodi_log
 
     @property
     def time_exp(self):
@@ -61,7 +59,9 @@ class _MutexLock():
 
         # If we cant get lock then wait in loop until we can (or abort or timeout)
         while self.lockstate == 1:
-            self.monitor.waitForAbort(self._polling)
+            if self.monitor.waitForAbort(self._polling):
+                self.lockstate = -1
+                break
             self.lockstate = self.lock_return()
 
     def __enter__(self):
