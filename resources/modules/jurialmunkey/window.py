@@ -1,5 +1,6 @@
 import xbmc
 import xbmcgui
+from jurialmunkey.ftools import cached_property
 from jurialmunkey.parser import try_type, try_int
 
 
@@ -225,9 +226,26 @@ class WindowChecker():
                 return True
         return False
 
+    @cached_property
+    def home_window(self):
+        """Kodi keeps the Home window until scripts have stopped, so one instance can be reused"""
+        return self.get_home_window()
+
+    @staticmethod
+    def get_home_window():
+        return xbmcgui.Window(10000)
+
+    def get_checker_window(self, is_home=False, is_id=0):
+        """Windows other than Home can be deleted on skin reload, so they are fetched for each call"""
+        if is_id:
+            return xbmcgui.Window(is_id)
+        if is_home:
+            return self.home_window
+        return xbmcgui.Window(self.current_window)
+
     def get_window_property(self, key, is_type=None, is_home=False, is_id=0):
         try:
-            window = xbmcgui.Window(is_id or 10000) if is_home or is_id else xbmcgui.Window(self.current_window)
+            window = self.get_checker_window(is_home, is_id)
         except RuntimeError:
             return
         if not window:
@@ -399,11 +417,28 @@ class WindowProperty():
 class WindowPropertySetter():
     window_id = 10000
 
+    @cached_property
+    def property_window(self):
+        """Kodi keeps the Home window until scripts have stopped, so one instance can be reused"""
+        return self.get_property_window()
+
+    def get_property_window(self):
+        return xbmcgui.Window(self.window_id)
+
     def get_window(self, use_current_window=False, get_dialog=False):
+        """Windows other than Home can be deleted on skin reload, so the current window is fetched for each call"""
         try:
-            return xbmcgui.Window(get_current_window(get_dialog=get_dialog) if use_current_window else self.window_id)
+            return xbmcgui.Window(get_current_window(get_dialog=get_dialog)) if use_current_window else self.property_window
         except RuntimeError:
             return
+
+    def remove_property(self, name, prefix='TMDbHelper', use_current_window=False):
+        """Clear a property without first reading its value"""
+        _win = self.get_window(use_current_window)
+        try:
+            _win.clearProperty(f'{prefix}.{name}')
+        except AttributeError:  # In case no window returned
+            pass
 
     def get_property(self, name, set_property=None, clear_property=False, is_type=None, prefix='TMDbHelper', use_current_window=False):
         _win = self.get_window(use_current_window)
