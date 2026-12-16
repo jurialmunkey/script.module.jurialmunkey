@@ -1,3 +1,5 @@
+import re
+
 from xbmc import getCondVisibility, Monitor
 from xbmcgui import Dialog
 
@@ -12,6 +14,12 @@ get_localized = KODIPLUGIN.get_localized
 
 CACHE_SHORT, CACHE_MEDIUM, CACHE_LONG, CACHE_EXTENDED = 1, 7, 14, 90
 
+BEARER_TOKEN = re.compile(r"""(\bBearer\s+)[^\s'",;}\]&]+""", re.IGNORECASE)
+TOKEN_FIELD = re.compile(
+    r"""(\b(?:(?:access|refresh|request)_)?token["']?\s*[:=]\s*)"""
+    r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:Bearer\s+)?[^\s&;,'"}\]]+)""",
+    re.IGNORECASE,
+)
 
 """ Lazyimports
 from copy import copy
@@ -148,9 +156,15 @@ class RequestAPI(object):
         from jurialmunkey.logger import Logger
         Logger('[script.module.jurialmunkey]\n').kodi_log(msg, level)
 
+    @staticmethod
+    def redact_log_tokens(message):
+        message = TOKEN_FIELD.sub(r'\1[redacted]', message)
+        return BEARER_TOKEN.sub(r'\1[redacted]', message)
+
     def stripped_kodi_log(self, msg, level=0):
         if isinstance(msg, str):
             msg = [msg]
+        msg = [self.redact_log_tokens(line) for line in msg]
         for k, v in self.req_strip:
             msg = [i.replace(k, v) for i in msg]
         return self.kodi_log(msg, level)
