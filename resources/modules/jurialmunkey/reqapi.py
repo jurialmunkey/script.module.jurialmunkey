@@ -148,8 +148,15 @@ class RequestAPI(object):
         from jurialmunkey.logger import Logger
         Logger('[script.module.jurialmunkey]\n').kodi_log(msg, level)
 
+    def stripped_kodi_log(self, msg, level=0):
+        if isinstance(msg, str):
+            msg = [msg]
+        for k, v in self.req_strip:
+            msg = [i.replace(k, v) for i in msg]
+        return self.kodi_log(msg, level)
+
     def do_error_notification(self, log_msg, note_head, note_body, notification=True):
-        self.kodi_log(log_msg, 1)
+        self.stripped_kodi_log(log_msg, 1)
         if not self._error_notification or not notification:
             return
         Dialog().notification(note_head, note_body)
@@ -207,7 +214,7 @@ class RequestAPI(object):
         If two timeouts occur in x3 the timeout limit then set connection error
         e.g. if timeout limit is 10s then two timeouts within 30s trigger connection error
         """
-        self.kodi_log(f'ConnectionTimeOut: {err}', 1)
+        self.stripped_kodi_log(f'ConnectionTimeOut: {err}', 1)
         self.req_timeout_err = self.req_timeout_err or get_property(self.req_timeout_err_prop, is_type=float) or 0
         if get_timestamp(self.req_timeout_err):
             self.connection_error(err, msg_affix='timeout')
@@ -234,7 +241,7 @@ class RequestAPI(object):
         except self.requests.exceptions.Timeout as errt:
             self.timeout_error(errt)
         except Exception as err:
-            self.kodi_log(f'RequestError: {err}', 1)
+            self.stripped_kodi_log(f'RequestError: {err}', 1)
 
     def get_api_request(self, request=None, postdata=None, headers=None, method=None):
         """
@@ -271,11 +278,10 @@ class RequestAPI(object):
             # 401 == OAuth / API key required
             if response.status_code > 400:
                 log_level = 2 if response.status_code == 404 else 1
-                self.kodi_log([
+                self.stripped_kodi_log([
                     f'HTTP Error Code: {response.status_code}',
                     f'\nRequest: {request.replace(self.req_api_key, "") if request else None}',
                     f'\nPostdata: {postdata}' if postdata else '',
-                    f'\nHeaders: {headers}' if headers else '',
                     f'\nResponse: {response}' if response else ''], log_level)
 
                 return
